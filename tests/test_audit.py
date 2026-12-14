@@ -24,6 +24,27 @@ class AuditTests(unittest.TestCase):
         self.put("config.json", "{")
         self.assertIn("invalid JSON", audit(self.root)[0])
 
+    def test_duplicate_json_key(self):
+        self.put("config.json", '{"key": 1, "key": 2}')
+        self.assertIn("duplicate JSON key", audit(self.root)[0])
+
+    def test_nonstandard_json_constant(self):
+        self.put("config.json", '{"key": NaN}')
+        self.assertIn("non-standard JSON constant", audit(self.root)[0])
+
+    def test_python_syntax(self):
+        self.put("broken.py", "def invalid(:\n")
+        self.assertIn("invalid Python syntax", audit(self.root)[0])
+
+    def test_symlink_directory(self):
+        with tempfile.TemporaryDirectory() as external:
+            Path(external, "bad.json").write_text("{", encoding="utf-8")
+            try:
+                (self.root / "external").symlink_to(external, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks unavailable")
+            self.assertEqual(audit(self.root), [])
+
     def test_broken_link(self):
         self.put("README.md", "[Missing](missing.md)")
         self.assertIn("broken relative link", audit(self.root)[0])

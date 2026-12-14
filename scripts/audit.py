@@ -1,5 +1,7 @@
 """Read-only repository health checks."""
 import argparse
+import ast
+import os
 import json
 import re
 from pathlib import Path
@@ -25,10 +27,28 @@ def markdown_lines(text):
         if fence is None:
             yield number, re.sub(r"`[^`]*`", "", line)
 
+def strict_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+def reject_constant(value):
+    raise ValueError(f"non-standard JSON constant: {value}")
+
+def iter_files(root):
+    for directory, dirs, files in os.walk(root, followlinks=False):
+        folder = Path(directory)
+        dirs[:] = sorted(d for d in dirs if d not in SKIP and not (folder / d).is_symlink())
+        for name in sorted(files):
+            yield folder / name
+
 def audit(root):
     root = Path(root).resolve()
     findings = []
-    for path in sorted(root.rglob("*")):
+    for path in iter_files(root):
         rel = path.relative_to(root)
         if any(part in SKIP for part in rel.parts):
             continue
@@ -45,9 +65,14 @@ def audit(root):
             findings.append(f"{rel}:{text.count(chr(10), 0, match.start()) + 1}: possible merge conflict marker")
         if path.suffix.lower() == ".json":
             try:
-                json.loads(text)
+                json.loads(text, object_pairs_hook=strict_object, parse_constant=reject_constant)
             except ValueError as exc:
                 findings.append(f"{rel}: invalid JSON: {exc}")
+        if path.suffix.lower() == ".py":
+            try:
+                ast.parse(text, filename=str(rel))
+            except (SyntaxError, ValueError) as exc:
+                findings.append(f"{rel}: invalid Python syntax: {exc}")
         if path.suffix.lower() != ".md":
             continue
         for number, line in markdown_lines(text):
