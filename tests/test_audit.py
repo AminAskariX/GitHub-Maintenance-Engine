@@ -1,3 +1,6 @@
+import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -44,6 +47,31 @@ class AuditTests(unittest.TestCase):
             except (OSError, NotImplementedError):
                 self.skipTest("directory symlinks unavailable")
             self.assertEqual(audit(self.root), [])
+
+    def test_code_label_link(self):
+        self.put("README.md", "[`module`](missing.md)")
+        self.assertIn("broken relative link", audit(self.root)[0])
+
+    def test_inline_code_example(self):
+        self.put("README.md", "`[Example](missing.md)`")
+        self.assertEqual(audit(self.root), [])
+
+    def test_json_output(self):
+        script = Path(__file__).resolve().parents[1] / "scripts" / "audit.py"
+        for broken in (False, True):
+            with self.subTest(broken=broken):
+                if broken:
+                    self.put("config.json", "{")
+                result = subprocess.run(
+                    [sys.executable, str(script), str(self.root), "--format", "json"],
+                    capture_output=True, text=True, check=False,
+                )
+                report = json.loads(result.stdout)
+                self.assertEqual(result.returncode, int(broken))
+                self.assertEqual(report["schema_version"], 1)
+                self.assertEqual(report["finding_count"], int(broken))
+                self.assertEqual(report["status"], "failed" if broken else "passed")
+                self.assertEqual(len(report["findings"]), int(broken))
 
     def test_broken_link(self):
         self.put("README.md", "[Missing](missing.md)")

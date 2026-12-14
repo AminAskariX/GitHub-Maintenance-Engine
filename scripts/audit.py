@@ -25,7 +25,7 @@ def markdown_lines(text):
                 fence = None
             continue
         if fence is None:
-            yield number, re.sub(r"`[^`]*`", "", line)
+            yield number, re.sub(r"`[^`]*`", "CODE", line)
 
 def strict_object(pairs):
     result = {}
@@ -94,13 +94,18 @@ def audit(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", nargs="?", default=".")
+    parser.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
     args = parser.parse_args()
     if not Path(args.root).is_dir():
         parser.error("root must be an existing directory")
     findings = audit(args.root)
-    for finding in findings:
-        print(finding)
-    print(f"Repository audit: {len(findings)} finding(s)")
+    if args.format == "json":
+        print(json.dumps({"schema_version": 1, "status": "failed" if findings else "passed",
+                          "finding_count": len(findings), "findings": findings}, ensure_ascii=False))
+    else:
+        for finding in findings:
+            print(finding)
+        print(f"Repository audit: {len(findings)} finding(s)")
     return 1 if findings else 0
 
 if __name__ == "__main__":
