@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-14",
+  "owner": "AminAskariX",
+  "totals": {
+    "repositories": 23,
+    "originals": 13,
+    "forked_repositories": 10,
+    "archived": 0,
+    "stars": 1,
+    "forks": 0,
+    "open_issues_and_prs": 3
+  },
+  "repositories": [
+    {
+      "name": "AminAskariX",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": null,
+      "fork": false,
+      "archived": false,
+      "pushed_at": "2026-12-13T08:38:48Z"
+    },
+    {
+      "name": "API-Security",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": null,
+      "fork": true,
+      "archived": false,
+      "pushed_at": "2026-12-09T15:34:20Z"
+    },
+    {
+      "name": "Beanconqueror",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": null,
+      "fork": true,
+      "archived": false,
+      "pushed_at": "2026-12-14T16:39:34Z"
+    },
+    {
+      "name": "cal.diy",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": null,
+      "fork": true,
+      "archived": false,
+      "pushed_at": "2026-12-14T17:06:30Z"
+    },
+    {
+      "name": "DanehNegar",
+      "stars": 1,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": "PHP",
+      "fork": false,
+      "archived": false,
+      "pushed_at": "2026-12-13T17:25:40Z"
+    },
+    {
+      "name": "dashy",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": null,
+      "fork": true,
+      "archived": false,
+      "pushed_at": "2026-12-14T19:52:48Z"
+    },
+    {
+      "name": "dynamic-portfolio-creator",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": "HTML",
+      "fork": false,
+      "archived": false,
+      "pushed_at": "2026-12-06T08:15:42Z"
+    },
+    {
+      "name": "FarsiIntegrity",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": "Python",
+      "fork": false,
+      "archived": false,
+      "pushed_at": "2026-12-12T17:17:48Z"
+    },
+    {
+      "name": "FarsiSpec",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": "JavaScript",
+      "fork": false,
+      "archived": false,
+      "pushed_at": "2026-12-07T12:56:39Z"
+    },
+    {
+      "name": "GitHubCheatSheet-FA",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": "HTML",
+      "fork": false,
+      "archived": false,
+      "pushed_at": "2026-12-13T15:31:17Z"
+    },
+    {
+      "name": "MyIP",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": "JavaScript",
+      "fork": true,
+      "archived": false,
+      "pushed_at": "2026-12-06T14:28:03Z"
+    },
+    {
+      "name": "NameGenie",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": "C++",
+      "fork": false,
+      "archived": false,
+      "pushed_at": "2026-11-01T11:00:45Z"
+    },
+    {
+      "name": "Noteify",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": "JavaScript",
+      "fork": false,
+      "archived": false,
+      "pushed_at": "2026-11-01T10:52:11Z"
+    },
+    {
+      "name": "OpenLogi",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": null,
+      "fork": true,
+      "archived": false,
+      "pushed_at": "2026-12-09T16:46:41Z"
+    },
+    {
+      "name": "ragflow",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 2,
+      "language": null,
+      "fork": true,
+      "archived": false,
+      "pushed_at": "2026-12-14T20:18:42Z"
+    },
+    {
+      "name": "recipe-book-ui",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": "JavaScript",
+      "fork": false,
+      "archived": false,
+      "pushed_at": "2026-12-05T22:23:45Z"
+    },
+    {
+      "name": "romm",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": null,
+      "fork": true,
+      "archived": false,
+      "pushed_at": "2026-12-14T19:31:50Z"
+    },
+    {
+      "name": "speedtest-tracker",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": "PHP",
+      "fork": true,
+      "archived": false,
+      "pushed_at": "2026-12-06T16:46:02Z"
+    },
+    {
+      "name": "TaskFlow",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": "JavaScript",
+      "fork": false,
+      "archived": false,
+      "pushed_at": "2026-11-01T10:53:46Z"
+    },
+    {
+      "name": "Veleshkon",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": "JavaScript",
+      "fork": false,
+      "archived": false,
+      "pushed_at": "2026-11-01T10:55:43Z"
+    },
+    {
+      "name": "WatchYourLAN",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": null,
+      "fork": true,
+      "archived": false,
+      "pushed_at": "2026-12-06T17:58:39Z"
+    },
+    {
+      "name": "Weather-Wizard",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": "PHP",
+      "fork": false,
+      "archived": false,
+      "pushed_at": "2026-12-06T08:09:38Z"
+    },
+    {
+      "name": "wp-woocommerce-to-perfex-sync",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 1,
+      "language": "PHP",
+      "fork": false,
+      "archived": false,
+      "pushed_at": "2026-12-05T22:23:17Z"
+    }
+  ]
+}
