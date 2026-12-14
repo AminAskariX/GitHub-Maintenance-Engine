@@ -2,7 +2,6 @@
 import argparse
 import html
 import json
-import os
 import re
 from collections import Counter
 from datetime import datetime, timezone
@@ -18,9 +17,6 @@ def fetch_page(owner, page):
     url += urlencode({"type": "owner", "per_page": 100, "page": page, "sort": "full_name"})
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "portfolio-analytics",
                "X-GitHub-Api-Version": "2022-11-28"}
-    token = os.environ.get("GH_TOKEN")
-    if token:
-        headers["Authorization"] = "Bearer " + token
     with urlopen(Request(url, headers=headers), timeout=30) as response:
         payload = json.load(response)
     if not isinstance(payload, list):
@@ -55,9 +51,47 @@ def totals(rows):
             "stars": sum(r["stars"] for r in rows), "forks": sum(r["forks"] for r in rows),
             "open_issues_and_prs": sum(r["open_issues_and_prs"] for r in rows)}
 
+ROW_FIELDS = {"name", "stars", "forks", "open_issues_and_prs", "language", "fork", "archived", "pushed_at"}
+SNAPSHOT_FIELDS = {"schema_version", "date_utc", "owner", "totals", "repositories"}
+
+def validate_snapshot(snapshot):
+    if set(snapshot) != SNAPSHOT_FIELDS or snapshot["owner"] != OWNER or snapshot["schema_version"] != 1:
+        raise ValueError("Unexpected snapshot schema")
+    day = snapshot["date_utc"]
+    if not isinstance(day, str) or datetime.strptime(day, "%Y-%m-%d").strftime("%Y-%m-%d") != day:
+        raise ValueError("Invalid snapshot date")
+    rows = snapshot["repositories"]
+    if not isinstance(rows, list):
+        raise ValueError("Invalid repository list")
+    names = set()
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != ROW_FIELDS:
+            raise ValueError("Unexpected repository fields")
+        name = row["name"]
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", name) or name in {".", ".."}:
+            raise ValueError("Invalid repository name")
+        if name.casefold() in names or name.casefold() in EXCLUDE:
+            raise ValueError("Duplicate or excluded repository")
+        names.add(name.casefold())
+        for key in ("stars", "forks", "open_issues_and_prs"):
+            if type(row[key]) is not int or row[key] < 0:
+                raise ValueError("Invalid repository count")
+        for key in ("fork", "archived"):
+            if type(row[key]) is not bool:
+                raise ValueError("Invalid repository flag")
+        language = row["language"]
+        if language is not None and (not isinstance(language, str) or not re.fullmatch(r"[A-Za-z0-9 .+#_()/-]{1,64}", language)):
+            raise ValueError("Unexpected language value")
+        stamp = row["pushed_at"]
+        if stamp is not None and (not isinstance(stamp, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", stamp)):
+            raise ValueError("Invalid public push timestamp")
+    if snapshot["totals"] != totals(rows):
+        raise ValueError("Snapshot totals do not match")
+    return snapshot
+
 def make_snapshot(rows, day):
-    return {"schema_version": 1, "date_utc": day, "owner": OWNER,
-            "totals": totals(rows), "repositories": rows}
+    return validate_snapshot({"schema_version": 1, "date_utc": day, "owner": OWNER,
+            "totals": totals(rows), "repositories": rows})
 
 def render(snapshot, history):
     esc = lambda x: html.escape(str(x), quote=True)
@@ -86,6 +120,8 @@ def render(snapshot, history):
                     for s in reversed(history[-30:]))
     return """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Portfolio analytics</title><style>
 :root{color-scheme:light dark;font:16px/1.6 system-ui;--accent:#288f8b}
 body{max-width:1120px;margin:auto;padding:24px}h1{font-size:clamp(1.7rem,5vw,3rem);line-height:1.15}
@@ -110,13 +146,13 @@ def run(root, day, fetch=fetch_page):
     if parsed.strftime("%Y-%m-%d") != day:
         raise ValueError("Invalid snapshot date")
     target = root / "reports" / day[:4] / day[5:7] / (day[8:10] + ".json")
+    # Reject unexpected historical fields before publishing any dashboard.
+    history = [validate_snapshot(json.loads(p.read_text(encoding="utf-8"))) for p in
+               sorted((root / "reports").glob("*/*/*.json"))]
     if target.exists():
         print("Snapshot already exists for " + day)
         return False
     snapshot = make_snapshot(collect(OWNER, fetch), day)
-    # Read prior snapshots before writing. A failed fetch never creates a partial report.
-    history = [json.loads(p.read_text(encoding="utf-8")) for p in
-               sorted((root / "reports").glob("*/*/*.json"))]
     history.append(snapshot)
     history.sort(key=lambda s: s["date_utc"])
     latest = history[-1]

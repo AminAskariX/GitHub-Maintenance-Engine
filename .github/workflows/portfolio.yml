@@ -3,6 +3,7 @@ name: Public portfolio analytics
 on:
   schedule:
     - cron: '35 3 * * *'
+    - cron: '35 11 * * *' # same-day recovery; existing reports are skipped
   workflow_dispatch:
   push:
     branches: [main]
@@ -26,19 +27,21 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Validate collector
         run: python3 -m unittest discover -s tests -v
-      - name: Collect daily public metrics
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Collect daily public metrics (anonymous API)
         run: python3 scripts/portfolio.py
       - name: Validate snapshot
         run: python3 scripts/audit.py .
       - name: Archive daily snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          git add -- reports/ docs/
+          git add -- reports/ docs/index.html docs/latest.json
           if git diff --cached --quiet; then
             echo "Daily snapshot already recorded."
             exit 0
@@ -46,6 +49,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "docs: archive public portfolio metrics ($(date -u +%F))"
+          gh auth setup-git --hostname github.com
           git push origin HEAD:main
       - name: Prepare optional Pages deployment
         if: vars.PUBLISH_DASHBOARD == 'true'

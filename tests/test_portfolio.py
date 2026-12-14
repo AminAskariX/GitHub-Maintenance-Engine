@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from scripts.portfolio import OWNER, collect, make_snapshot, render, run
+from scripts.portfolio import OWNER, collect, make_snapshot, render, run, validate_snapshot
 
 def row(name="Example", **changes):
     data = {"id": 1, "name": name, "owner": {"login": OWNER}, "private": False,
@@ -48,8 +48,24 @@ class PortfolioTests(unittest.TestCase):
                 run(root, "2026-12-14", fail)
             self.assertFalse((root / "reports").exists())
 
+    def test_unexpected_api_fields_are_not_exported(self):
+        rows = collect(OWNER, lambda *_: [row(secret="not-for-publication", email="private@example.invalid")])
+        self.assertNotIn("not-for-publication", json.dumps(rows))
+        self.assertNotIn("private@example.invalid", json.dumps(rows))
+
+    def test_schema_rejects_unexpected_fields(self):
+        snapshot = make_snapshot(collect(OWNER, lambda *_: [row()]), "2026-12-14")
+        snapshot["repositories"][0]["secret"] = "unexpected"
+        with self.assertRaises(ValueError):
+            validate_snapshot(snapshot)
+
+    def test_schema_rejects_invalid_name(self):
+        with self.assertRaises(ValueError):
+            make_snapshot(collect(OWNER, lambda *_: [row("<script>")]), "2026-12-14")
+
     def test_escape_html(self):
-        s = make_snapshot(collect(OWNER, lambda *_: [row("<script>alert(1)</script>")]), "2026-12-14")
+        s = make_snapshot(collect(OWNER, lambda *_: [row()]), "2026-12-14")
+        s["repositories"][0]["name"] = "<script>alert(1)</script>"
         page = render(s, [s])
         self.assertNotIn("<script>alert", page)
         self.assertIn("&lt;script&gt;", page)

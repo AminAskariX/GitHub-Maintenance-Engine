@@ -31,10 +31,11 @@ Automated work is attributed to automation. No empty commits, synthetic conversa
 The daily collector creates an actual historical snapshot of public repository metadata for AminAskariX: stars, forks, primary languages, repository type, archived status, last push and combined open issue/PR count. It excludes this collector and private repositories, and never modifies any other repository. It does not retrieve individual contributors, releases or separate PR counts.
 
 - One UTC-dated snapshot per day, in `reports/YYYY/MM/DD.json`, with a responsive dashboard and latest JSON in `docs/`.
-- The collector runs at 03:35 UTC daily and can be dispatched manually. Failed API reads do not create a snapshot. Repeated runs on the same UTC day do not create duplicate commits.
+- The collector runs at 03:35 UTC daily, with an idempotent recovery run at 11:35 UTC, and can be dispatched manually. Failed API reads do not create a snapshot. Repeated runs on the same UTC day do not create duplicate commits.
 - To publish the dashboard, choose GitHub Actions under repository Settings → Pages, then set the Actions repository variable `PUBLISH_DASHBOARD` to `true`. Run Public portfolio analytics manually. Without this optional setting, the report and HTML still archive normally.
-- The built-in repository token is used; generated commits are transparently attributed to github-actions[bot], not a personal identity. Personal contribution graph credit is not guaranteed by this automation.
+- Public metadata collection uses the anonymous public API, with an explicit field allowlist and schema validation. The built-in repository token is exposed to the archive step only; generated commits are transparently attributed to github-actions[bot], not a personal identity. Personal contribution graph credit is not guaranteed by this automation.
 - To stop collection, disable the Public portfolio analytics workflow.
+- Public historical snapshots may remain visible in Git history, even if a source repository later becomes private. Do not treat this public archive as a reversible privacy control.
 
 ## Ownership
 
