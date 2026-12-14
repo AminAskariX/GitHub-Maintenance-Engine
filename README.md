@@ -8,10 +8,13 @@ Requires Python 3.10+.
 
 ```sh
 python3 scripts/audit.py .
+python3 scripts/audit.py . --format json
 python3 -m unittest discover -s tests -v
 ```
 
-The audit detects malformed JSON, unresolved conflict markers, and broken relative Markdown links. It skips symbolic links, generated/vendor directories and binary files. It does not modify files.
+The audit detects malformed or non-standard JSON (including duplicate keys), invalid Python syntax, unresolved conflict markers, and broken relative Markdown links. It skips symbolic links, generated/vendor directories and binary files. It does not modify files.
+
+The JSON output is a versioned machine-readable report with `status`, `finding_count`, and `findings`. Both output modes exit with 0 for a clean audit or 1 for findings. This can be integrated into other CI systems without parsing human-readable output.
 
 ## Automation
 
