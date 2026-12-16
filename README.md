@@ -21,7 +21,7 @@ The JSON output is a versioned machine-readable report with `status`, `finding_c
 - CI on pushes and pull requests; daily audit and manual dispatch.
 - Scheduled/manual failures open one deduplicated maintenance issue with the failing run link. Successful runs produce a job summary, not commits or comments.
 - Dependabot checks GitHub Actions dependencies weekly and proposes genuine updates. Review PRs and CI before merging.
-- All operations are confined to this repository. No personal access token or external repository credentials are required.
+- Health operations are confined to this repository. No personal access token or external repository credentials are required.
 - To pause, disable the Repository health workflow under Actions. Disable Dependabot separately if needed.
 
 Automated work is attributed to automation. No empty commits, synthetic conversations, or contribution-count targets are generated.
@@ -36,6 +36,10 @@ The daily collector creates an actual historical snapshot of public repository m
 - Public metadata collection uses the anonymous public API, with an explicit field allowlist and schema validation. The built-in repository token is exposed to the archive step only; generated commits are transparently attributed to github-actions[bot], not a personal identity. Personal contribution graph credit is not guaranteed by this automation.
 - To stop collection, disable the Public portfolio analytics workflow.
 - Public historical snapshots may remain visible in Git history, even if a source repository later becomes private. Do not treat this public archive as a reversible privacy control.
+
+## Automatic source releases
+
+Opt-in original repositories call a pinned reusable release workflow with their own repository-scoped GitHub token. The engine never gains cross-repository credentials. Existing package and asset pipelines retain their tags; a separate `source-v` preview namespace can be used without competing with them. See [release policy and safeguards](docs/RELEASE-AUTOMATION.md).
 
 ## Ownership
 
