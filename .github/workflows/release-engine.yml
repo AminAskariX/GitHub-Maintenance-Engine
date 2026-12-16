@@ -11,6 +11,9 @@ on:
       initial_summary:
         required: true
         type: string
+      docs_are_product:
+        type: boolean
+        default: false
       tag_prefix:
         type: string
         default: v
@@ -37,6 +40,7 @@ jobs:
           INITIAL_VERSION: ${{ inputs.initial_version }}
           MATURITY: ${{ inputs.maturity }}
           INITIAL_SUMMARY: ${{ inputs.initial_summary }}
+          DOCS_ARE_PRODUCT: ${{ inputs.docs_are_product }}
           TAG_PREFIX: ${{ inputs.tag_prefix }}
           DRY_RUN: ${{ inputs.dry_run }}
           RELEASE_REPOSITORY: ${{ github.repository }}
@@ -126,6 +130,9 @@ jobs:
           valid = [(track_version(t["name"]),t["name"],t["commit"]["sha"]) for t in tags if track_version(t["name"])]
           if prefix == "v" and names and not valid:
               stop("Existing nonstandard release history; manual review required.")
+          if not valid and prefix == "source-v":
+              # Native tags are an ancestry baseline, never publication targets.
+              valid = [(version(t["name"]),t["name"],t["commit"]["sha"]) for t in tags if version(t["name"])]
           previous = max(valid, default=None)
           if previous and sum(1 for v,_,_ in valid if v == previous[0]) > 1:
               stop("Ambiguous equivalent version tags.")
@@ -161,7 +168,8 @@ jobs:
                   else:
                       counts["other"] += 1
               # For unclassified commits, do not silently infer impact or create noisy releases.
-              if not any(counts[k] for k in ("breaking","feat","fix","perf","security")):
+              product_docs = os.environ["DOCS_ARE_PRODUCT"].lower() == "true"
+              if not any(counts[k] for k in ("breaking","feat","fix","perf","security")) and not (product_docs and counts["docs"]):
                   stop("No classified product changes since last tag.")
               a,b,c,p,n = old
               if maturity == "rc" and p == 2:
@@ -192,7 +200,7 @@ jobs:
           verified = any(c["conclusion"] == "success" for c in relevant) or status["state"] == "success"
           # Stable-looking tags cannot be published without successful external checks.
           prerelease = new[3] < 3 or prefix == "source-v"
-          if not prerelease and not verified:
+          if new[3] == 3 and not verified:
               stop("Stable release requires successful checks.")
           if api(branch_path)["commit"]["sha"] != head:
               stop("Default HEAD moved during planning; retry next run.")
