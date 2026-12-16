@@ -1,0 +1,209 @@
+name: Reusable source release engine
+on:
+  workflow_call:
+    inputs:
+      initial_version:
+        required: true
+        type: string
+      maturity:
+        required: true
+        type: string
+      initial_summary:
+        required: true
+        type: string
+      dry_run:
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  checks: read
+  statuses: read
+concurrency:
+  group: maintenance-source-release-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  release:
+    name: Maintenance source release
+    if: github.repository_owner == 'AminAskariX' && github.event.repository.fork == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Plan and publish source snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INITIAL_VERSION: ${{ inputs.initial_version }}
+          MATURITY: ${{ inputs.maturity }}
+          INITIAL_SUMMARY: ${{ inputs.initial_summary }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          RELEASE_REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, urllib.request, urllib.error, urllib.parse
+          from collections import Counter
+          API = "https://api.github.com"
+          repo = os.environ["RELEASE_REPOSITORY"]
+          if not re.fullmatch(r"AminAskariX/[A-Za-z0-9_.-]+", repo):
+              sys.exit("Repository outside owner policy")
+          base = "/repos/" + repo
+          token = os.environ["GH_TOKEN"]
+          # Never execute repository code or print API responses, raw messages, or credentials.
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect)
+          def api(path, data=None):
+              req = urllib.request.Request(API + path,
+                  data=None if data is None else json.dumps(data).encode(),
+                  headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+                           "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json",
+                           "User-Agent": "maintenance-source-release"})
+              try:
+                  with opener.open(req, timeout=25) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as error:
+                  sys.exit("GitHub API request failed (HTTP %s); no unsafe retry." % error.code)
+              except (OSError, ValueError):
+                  sys.exit("GitHub API request failed; no unsafe retry.")
+          def pages(path, key=None, limit=20):
+              out = []
+              for i in range(1, limit + 1):
+                  value = api(path + ("&" if "?" in path else "?") + "per_page=100&page=" + str(i))
+                  batch = value[key] if key else value
+                  if not isinstance(batch, list):
+                      sys.exit("Unexpected API response")
+                  out.extend(batch)
+                  if len(batch) < 100:
+                      return out
+              sys.exit("Pagination limit reached; review required.")
+          def stop(message):
+              print(message)
+              sys.exit(0)
+          # A repository must be owned, not a fork, and active even if a caller is misconfigured.
+          meta = api(base)
+          if (meta["owner"]["login"] != "AminAskariX" or meta.get("fork") is not False
+              or meta.get("archived") or meta.get("disabled") or meta.get("is_template")):
+              stop("Repository excluded by policy.")
+          branch = meta["default_branch"]
+          if os.environ.get("GITHUB_REF") != "refs/heads/" + branch:
+              stop("Not the default branch.")
+          branch_path = base + "/branches/" + urllib.parse.quote(branch, safe="")
+          head = api(branch_path)["commit"]["sha"]
+          if not re.fullmatch(r"[a-f0-9]{40}", head):
+              sys.exit("Invalid commit identifier")
+          rx = re.compile(r"^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(alpha|beta|rc)\.(0|[1-9][0-9]*))?$")
+          def version(s):
+              m = rx.fullmatch(s)
+              if not m:
+                  return None
+              a,b,c,phase,n = m.groups()
+              return int(a),int(b),int(c),{"alpha":0,"beta":1,"rc":2,None:3}[phase],int(n or 0)
+          def fmt(v):
+              a,b,c,p,n = v
+              return "v%d.%d.%d" % (a,b,c) + (("-" + ["alpha","beta","rc"][p] + "." + str(n)) if p < 3 else "")
+          seed = version(os.environ["INITIAL_VERSION"])
+          maturity = os.environ["MATURITY"]
+          if not seed or maturity not in {"alpha","beta","rc","stable"}:
+              sys.exit("Invalid release policy.")
+          tags = pages(base + "/tags")
+          releases = pages(base + "/releases")
+          # Existing releases (including drafts) and tags are never edited or overwritten.
+          names = {t["name"] for t in tags} | {r["tag_name"] for r in releases}
+          valid = [(version(t["name"]),t["name"],t["commit"]["sha"]) for t in tags if version(t["name"])]
+          if names and not valid:
+              stop("Existing nonstandard release history; manual review required.")
+          previous = max(valid, default=None)
+          if previous and sum(1 for v,_,_ in valid if v == previous[0]) > 1:
+              stop("Ambiguous equivalent version tags.")
+          if any(r.get("draft") and r["tag_name"] not in {t["name"] for t in tags} for r in releases):
+              stop("Existing unpublished draft; no competing release.")
+          counts = Counter()
+          if previous:
+              old, oldtag, oldsha = previous
+              if oldsha == head:
+                  stop("Already tagged at the current commit.")
+              comparison = base + "/compare/" + oldsha + "..." + head
+              first = api(comparison + "?per_page=100&page=1")
+              if first["status"] != "ahead":
+                  stop("Previous release is not an ancestor of default HEAD.")
+              total = first["total_commits"]
+              if total > 1000:
+                  stop("Large release range; review required.")
+              commits = first["commits"]
+              for i in range(2, (total + 99)//100 + 1):
+                  commits += api(comparison + "?per_page=100&page=" + str(i))["commits"]
+              if len({c["sha"] for c in commits}) != total:
+                  sys.exit("Incomplete comparison.")
+              for c in commits:
+                  msg = c["commit"]["message"]
+                  title = msg.splitlines()[0] if msg else ""
+                  m = re.match(r"^(feat|fix|perf|security|refactor|docs|test|ci|chore|build|style)(?:\([^\r\n)]*\))?(!)?:", title, re.I)
+                  if re.search(r"(?m)^BREAKING[ -]CHANGE:", msg) or (m and m.group(2)):
+                      counts["breaking"] += 1
+                  elif m:
+                      counts[m.group(1).lower()] += 1
+                  elif len(c.get("parents", [])) > 1:
+                      counts["merge"] += 1
+                  else:
+                      counts["other"] += 1
+              # For unclassified commits, do not silently infer impact or create noisy releases.
+              if not any(counts[k] for k in ("breaking","feat","fix","perf","security")):
+                  stop("No classified product changes since last tag.")
+              a,b,c,p,n = old
+              if maturity == "rc" and p == 2:
+                  new = (a,b,c,2,n+1)
+              else:
+                  if counts["breaking"]:
+                      a,b,c = (a+1,0,0) if a else (0,b+1,0)
+                  elif counts["feat"]:
+                      b,c = b+1,0
+                  else:
+                      c += 1
+                  phase = {"alpha":0,"beta":1,"rc":2,"stable":3}[maturity]
+                  new = (a,b,c,phase,1 if phase < 3 else 0)
+              if new <= old:
+                  stop("Proposed version is not newer.")
+          else:
+              new = seed
+          tag = fmt(new)
+          if tag in names or tag.removeprefix("v") in names:
+              stop("Version already exists.")
+          # Evaluate completed checks at this exact commit; our own job is excluded.
+          checks = pages(base + "/commits/" + head + "/check-runs?filter=latest", "check_runs")
+          relevant = [c for c in checks if not c["name"].endswith("Maintenance source release")]
+          bad = [c for c in relevant if c["status"] != "completed" or c["conclusion"] not in {"success","neutral","skipped"}]
+          status = api(base + "/commits/" + head + "/status")
+          if bad or status["state"] in {"failure","error"} or (status["total_count"] and status["state"] != "success"):
+              stop("Checks failed or pending; no release.")
+          verified = any(c["conclusion"] == "success" for c in relevant) or status["state"] == "success"
+          # Stable-looking tags cannot be published without successful external checks.
+          prerelease = new[3] < 3
+          if not prerelease and not verified:
+              stop("Stable release requires successful checks.")
+          if api(branch_path)["commit"]["sha"] != head:
+              stop("Default HEAD moved during planning; retry next run.")
+          labels = {"breaking":"Breaking changes","feat":"New features","fix":"Bug fixes","perf":"Performance improvements",
+                    "security":"Security fixes","refactor":"Refactoring","docs":"Documentation","test":"Tests",
+                    "ci":"CI","chore":"Maintenance","build":"Build","style":"Code style","merge":"Merge commits","other":"Unclassified changes"}
+          lines = ["## Source snapshot / نسخه سورس", "", "Target commit: `" + head + "`.",
+                   "This is a repository source release, not a built installer or package-registry publication.",
+                   "نسخه سورس مخزن؛ به معنی انتشار بسته نصب یا تایید آماده‌بودن برای محیط عملیاتی نیست.", "",
+                   "Checks: " + ("successful checks observed at target commit." if verified else "no successful external checks observed; preview only.")]
+          if previous:
+              lines += ["", "## Changes / تغییرات"]
+              lines += ["- " + labels[k] + ": " + str(counts[k]) for k in labels if counts[k]]
+              lines += ["", "[Compare changes](https://github.com/" + repo + "/compare/" + previous[2] + "..." + head + ")"]
+          else:
+              lines += ["", "## Initial scope / دامنه اولیه", os.environ["INITIAL_SUMMARY"][:1200]]
+          lines += ["", "Versioning: automatic SemVer source track. Package/application versions are not modified.",
+                    "Generated by GitHub Maintenance Engine."]
+          if os.environ["DRY_RUN"].lower() == "true":
+              stop("Dry run: would publish " + tag)
+          # GitHub creates the tag at this exact SHA atomically with the release request.
+          result = api(base + "/releases", {"tag_name":tag,"target_commitish":head,"name":tag+" — Source snapshot",
+                       "body":"\n".join(lines),"draft":False,"prerelease":prerelease,
+                       "make_latest":"false" if prerelease else "true","generate_release_notes":False})
+          if result.get("tag_name") != tag:
+              sys.exit("Unexpected release response; inspect before retrying.")
+          print("Published " + tag)
+          PY
