@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "date_utc": "2026-12-18",
+  "date_utc": "2026-12-19",
   "owner": "AminAskariX",
   "totals": {
-    "repositories": 24,
+    "repositories": 25,
     "originals": 13,
-    "forked_repositories": 11,
+    "forked_repositories": 12,
     "archived": 0,
     "stars": 1,
     "forks": 0,
@@ -20,7 +20,7 @@
       "language": null,
       "fork": false,
       "archived": false,
-      "pushed_at": "2026-12-13T08:38:48Z"
+      "pushed_at": "2026-12-19T08:39:05Z"
     },
     {
       "name": "API-Security",
@@ -41,6 +41,16 @@
       "fork": true,
       "archived": false,
       "pushed_at": "2026-12-14T16:39:34Z"
+    },
+    {
+      "name": "beszel",
+      "stars": 0,
+      "forks": 0,
+      "open_issues_and_prs": 0,
+      "language": "Go",
+      "fork": true,
+      "archived": false,
+      "pushed_at": "2026-12-18T21:42:40Z"
     },
     {
       "name": "cal.diy",
@@ -130,7 +140,7 @@
       "language": "C++",
       "fork": false,
       "archived": false,
-      "pushed_at": "2026-12-16T08:37:06Z"
+      "pushed_at": "2026-12-19T07:17:43Z"
     },
     {
       "name": "NetAlertX",
